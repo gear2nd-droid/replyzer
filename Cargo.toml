@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+members = ["replyzer-protocol", "replyzer-app", "replyzer-mcp"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT OR Apache-2.0"
+version = "0.1.0"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# file:line in the backtraces of crash.log (on Windows the debug info goes to the .pdb, the
+# .exe stays the same size; keep the .pdb next to the .exe)
+[profile.release]
+debug = "line-tables-only"

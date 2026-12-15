@@ -1,0 +1,8 @@
+[package]
+name = "replyzer-protocol"
+description = "USB wire protocol shared by the analyzer firmware and the Replyzer PC app (no_std)"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]

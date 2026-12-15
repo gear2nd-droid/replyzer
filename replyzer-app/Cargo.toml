@@ -1,0 +1,31 @@
+[package]
+name = "replyzer-app"
+description = "Replyzer: desktop app for the Shrike Lite analyzer: timing chart, protocol decode, trigger/action setup"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[[bin]]
+name = "replyzer"
+path = "src/main.rs"
+
+[[bin]]
+name = "replyzer-test"
+path = "src/bin/replyzer-test.rs"
+
+[dependencies]
+replyzer-protocol = { path = "../replyzer-protocol" }
+# wgpu, not glow: with the OpenGL renderer the process grew by 1–3 MB/s on Windows (outside the
+# Rust heap, in the driver), to 9 GB after an hour
+eframe = { version = "0.32", features = ["wgpu"] }
+serialport = "4.8"
+rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+portable-pty = "0.9"
+vt100 = "0.18"
+
+[dev-dependencies]
+# screenshots for docs/manual (cargo test -p replyzer-app manual_shots -- --ignored)
+egui_kittest = { version = "0.32", features = ["eframe", "wgpu"] }
+image = { version = "0.25", default-features = false, features = ["png"] }

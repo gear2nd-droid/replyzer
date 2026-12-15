@@ -1,0 +1,11 @@
+[package]
+name = "replyzer-mcp"
+description = "MCP (Model Context Protocol) server for Replyzer: capture, decode and drive outputs from an AI assistant"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+replyzer-protocol = { path = "../replyzer-protocol" }
+replyzer-app = { path = "../replyzer-app" }
+serde_json = "1"
