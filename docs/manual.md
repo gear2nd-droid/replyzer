@@ -1,3 +1,397 @@
+# Replyzer User Manual
+
+[English](#english) | [日本語](#japanese)
+
+<a id="english"></a>
+
+Replyzer is the PC app for ShrikeAnalyzer (an instrument made of a Shrike Lite and a dedicated carrier board) and compatible devices. One device can work as:
+
+- **Logic analyzer**: 8 DI channels
+- **Protocol analyzer**: receives and decodes UART / SPI / I2C messages on DI, and sends them from DO
+- **Oscilloscope**: 2 AD channels (0–3.3 V, 10 kS/s)
+- **Digital output**: 8 DO channels, set High / Low by hand
+- **Analog output**: 2 DA channels; set a voltage by hand, or output waveforms as a function generator
+- **Triggers / actions**: the device drives outputs automatically according to input conditions
+- **AI terminal**: ask Claude Code or Codex to measure and drive outputs
+
+All screenshots were taken with the built-in demo (a simulated device that runs without hardware).
+
+---
+
+## 1. Getting started
+
+### 1.1 Starting the app
+
+Run `replyzer.exe`. To build it from source:
+
+```
+cd replyzer
+cargo build --release
+```
+
+The resulting `target/release/replyzer.exe` is the app. `replyzer-mcp.exe`, built in the same folder, is used by the AI terminal ([§8](#8-ai-terminal)), so keep the two in the same folder.
+
+![Screen right after starting](manual_images/start.png)
+
+### 1.2 UI language
+
+Switch between English and 日本語 in the "🌐" menu at the top right. The setting is kept for the next start.
+
+### 1.3 Connecting
+
+1. Connect the Shrike to the PC over USB.
+2. Choose the port in "Port" at the top left (Shrike ports are marked with ★). If it is not listed, refresh with 🔄.
+3. Press "Connect". Once connected, the firmware and FPGA versions appear in the toolbar.
+
+Without hardware, press "Connect demo" to try every feature with a simulated device. In the demo, DI0–7 carry these signals:
+
+| DI | Demo signal |
+|---|---|
+| DI0 | UART 115200 bps ("Hello Shrike!") |
+| DI1–3 | SPI (CS / SCK / MOSI, 1 MHz) |
+| DI4–5 | I2C (SCL / SDA, 100 kHz) |
+| DI6 | PWM 2 kHz, 30 % duty |
+| DI7 | 1 kHz square wave |
+
+AD0 carries a 200 Hz sine wave, and AD1 receives the output of DA0.
+
+> **Mind the input voltage**: DI is 3.3 V logic. Do not feed 5 V signals directly. The AD input range is 0–3.3 V.
+
+---
+
+## 2. Screen layout
+
+![Main screen](manual_images/main.png)
+
+| Area | Contents |
+|---|---|
+| Top (toolbar) | Connection, capture start/stop, sampling settings, files, view range, cursor readings |
+| Left | Channels, protocol decoders, manual output, function generator, send messages, triggers, log |
+| Center | Waveforms (DI, decode results, AD, DA, DO) |
+| Bottom | Decoded data table (list of decoded messages) |
+| Right (collapsible) | AI terminal (open with "◀ AI" at the top right) |
+
+Drag the borders between the left, bottom and right areas to resize them.
+
+---
+
+## 3. Capturing waveforms
+
+![Toolbar](manual_images/toolbar.png)
+
+### 3.1 Starting and stopping
+
+"▶ Start" starts capturing and "■ Stop" stops it. Choose how to capture in the menu to its right.
+
+| Mode | Behaviour |
+|---|---|
+| Continuous | Keeps capturing until you press "■ Stop" |
+| Single trigger | Stops when the chosen trigger rule (#0–#15) fires, keeping only the given time (ms) "Before" and "After" the firing. Rules are set in [§6](#6-triggers--actions) |
+| Timed | Captures for the given number of seconds, then stops |
+
+### 3.2 Sampling
+
+- **DI sample rate**: the interval at which DI is read. Shorter shows finer detail but sends more data to the PC. Aim for about 10 times the speed of the signal.
+- **AD 10 kS/s**: records AD0 / AD1 at 10 kS/s. Uncheck it to not record AD (DA still works, and AD triggers still run).
+
+These two cannot be changed while capturing.
+
+### 3.3 Viewing and navigating waveforms
+
+| Action | Effect |
+|---|---|
+| Mouse wheel | Zoom the time axis in / out |
+| Drag / horizontal scroll | Move along the time axis |
+| Left click | Place cursor A |
+| Right click | Place cursor B |
+| "Fit" | Show the whole captured range |
+| "10µs" "1ms" "10ms" "100ms" | Switch the view width |
+| "Follow latest" | While capturing, always show the latest data at the right edge |
+
+With cursors placed, the times of A and B, their difference (Δ) and its reciprocal (frequency) appear on the right of the toolbar. The DI values and AD voltages at cursor A appear above the table at the bottom.
+
+When zoomed in, the decode lanes show each byte's value.
+
+![Zoomed in (UART decode)](manual_images/zoom.png)
+
+---
+
+## 4. Channels and protocol decoders
+
+### 4.1 Channels
+
+"Channels" on the left lists DI0–7, DO0–7, AD0–1 and DA0–1, one per row. The checkbox on the left decides whether the lane is shown, and the field on the right gives it a name. Names are free text and are used as lane names (DI names are also used when choosing decoder signals).
+
+Waveforms are shown from top to bottom in the order DI, DO, protocol decoders, AD, DA. DO and DA lanes are shown even when unchecked once manual output or a sent message uses that channel.
+
+To the right of the name, choose the internal pull resistor (about 50 kΩ) of each DI. It takes effect on the device at once and is saved in the settings.
+
+| Choice | When to use |
+|---|---|
+| Pull-down (default) | An input with nothing connected reads Low |
+| Pull-up | To read a switch to GND or an open-drain output (such as I2C). Reads High while not pressed, Low when pressed |
+| No pull | When the other side always drives High / Low |
+
+The carrier board's DIN pins connect straight to the microcontroller through 100 Ω, so switches can be read without external resistors.
+
+### 4.2 Protocol decoders
+
+![Protocol decoder settings](manual_images/decoder.png)
+
+"Protocol decoders" can hold as many UART / SPI / I2C decoders as you like. Add them with the "Add:" buttons and remove them with "Delete". Each decoder has these settings:
+
+| Type | Settings |
+|---|---|
+| UART | Signal, baud rate, data bits, parity, stop bits, inverted |
+| SPI | CS (or none), SCK, MOSI, MISO, mode 0–3, bits, MSB first |
+| I2C | SCL, SDA |
+
+Changing a setting re-decodes the captured data on the spot. Uncheck "Show" to hide the lane in the waveform view.
+
+Besides DI input, messages sent from DO with "Send messages" are decoded automatically. Each message setting (type, pins, baud rate, etc.) gets a "UART TX", "SPI TX MOSI" or "I2C TX SDA" lane showing the decoded values. They can also be chosen in the decoded data table, e.g. "UART TX DO0". The lanes are shown even before anything is sent.
+
+### 4.3 Decoded data table
+
+The table at the bottom lists the messages of the chosen decoder in time order. Clicking a time places cursor A there and moves the waveform view to it.
+
+- **Export CSV**: saves the results of the shown decoder as CSV.
+- **Export VCD (DI)**: saves the DI waveforms as VCD, which opens in PulseView, GTKWave and others.
+
+---
+
+## 5. Outputs
+
+The output features work while connected to a device. If capturing is stopped when you operate an output, capturing starts automatically so the output is recorded.
+
+### 5.1 Manual output
+
+In "Manual output", the DO0–7 checkboxes set each pin High / Low, and the DA0 / DA1 sliders output 0–3.3 V. "DA code" below shows the value sent to the device (calibrated).
+
+### 5.2 Function generator
+
+![Function generator](manual_images/fgen.png)
+
+Outputs waveforms from DA0 / DA1.
+
+- **Waveform**: sine, square, triangle, sawtooth, arbitrary
+- **Settings**: frequency, amplitude (peak), offset, phase, cycles (0 = run until stopped)
+- **Square**: the duty can be set too.
+- **Arbitrary**: "Load CSV" loads one period of values. The loaded values are scaled so that their min to max range matches the amplitude.
+
+"Start" starts the output and "Stop" returns to the manual DA value. DA is updated at 10 kS/s (each value is held for 100 µs). The DA output has an RC filter (fc 1.6 kHz), so the amplitude drops at higher frequencies; the screen shows a notice when that happens.
+
+The figure below shows a 200 Hz sine wave output from DA0 (in the demo, DA0 comes back on AD1).
+
+![DA0 sine wave observed on AD1](manual_images/fgen_wave.png)
+
+### 5.3 Send messages (UART / SPI / I2C)
+
+![Send messages](manual_images/tx.png)
+
+Sends messages from DO. The waveform is exact to the tick. Up to 16 messages can be registered (#0–#15). Only messages used by enabled trigger rules and messages you press "Send" on are sent to the device. Inside the device all messages share one space, which holds up to 4096 DO changes in total (up to 1024 per message). For example, "OK\r\n" on a 115200 bps UART takes about 40. If it does not fit, the log says "A message does not fit".
+
+| Type | Settings |
+|---|---|
+| UART | TX pin, baud rate, data bits / stop bits, parity, inverted |
+| SPI | CS (or none), SCK / MOSI pins, clock, mode 0–3, MSB first |
+| I2C | SCL / SDA pins, clock, address (7-bit), bytes to read (0 = write only) |
+
+Enter the data as text (escapes such as `\r\n` work). Check "Hex" to enter hex such as `01 A5 FF`. Below the input field, the byte count, the number of changes and the time to send are shown.
+
+Press "Send" to send; the sent waveform appears in the DO lanes. I2C pins are open-drain, so external pull-up resistors are needed. While a message is being sent, other DO outputs wait until it ends.
+
+---
+
+## 6. Triggers / actions
+
+![Triggers / actions](manual_images/trigger.png)
+
+When an input condition is met, the device drives the outputs by itself. No PC is involved, so the reaction delay is fixed to the tick. Up to 16 rules (#0–#15) can be set. Unused rules do not add any load. A rule can have up to 8 outputs. A "Message" output chooses one of the 16 messages (#0–#15) in "Send messages".
+
+**Condition** (one per rule)
+
+| Condition | Meaning |
+|---|---|
+| DI edge | Rising / falling / both edges of the chosen DI |
+| DI pattern | The 8 DIs match the given pattern (0 / 1 / -) |
+| DI pulse width | The High or Low width falls in the given range |
+| AD threshold | AD crosses the given voltage |
+| AD window | AD enters or leaves the given range |
+| UART receive / SPI receive / I2C receive | The given message was received |
+
+A condition can also have:
+
+- **AND (DI)**: DI levels that must hold at the same time as the condition.
+- **Once / Re-arm**: fire only once, or any number of times.
+- **Hold-off**: the minimum interval after firing until the rule can fire again.
+
+**Outputs** (add with "+ Add output"; run in order of delay from the trigger)
+
+| Output | Meaning |
+|---|---|
+| DO | Set the chosen bits to 0 / 1 (- leaves them unchanged) |
+| DA | Output a voltage |
+| Waveform | Start / stop the function generator |
+| Message | Send a message registered in "Send messages" |
+
+Delays of 300 µs or more are recommended. Shorter ones come out late, and the number of late outputs is shown in the panel. (With nothing being received, DI triggers are on time from 50 µs and AD triggers from 200 µs. While DI changes a lot, such as while receiving a message, trigger detection is delayed, so 300 µs or more is needed.)
+
+**How to use**
+
+1. Check "Enabled" on the rule.
+2. Write the rules to the device with "Write & arm". They are also written automatically when capturing starts.
+3. When a rule fires, its "fired" count next to the rule name goes up and a firing mark appears on the waveform.
+
+"Disarm" stops all rules. "Save" and "Load" save the rule settings to, and load them from, a JSON file.
+
+---
+
+## 7. Files
+
+| Action | Contents |
+|---|---|
+| Open… / Save… | Save / load captured data as `.rzcap`. Settings such as channel names and decoders are saved with it and restored on opening |
+| Settings ▸ Save settings… / Load settings… | Save / load only the settings, without data, as a JSON file (below) |
+| Export CSV | Decode results ([§4.3](#43-decoded-data-table)) |
+| Export VCD (DI) | DI waveforms ([§4.3](#43-decoded-data-table)) |
+
+**Settings files**
+
+Keep settings for each kind of measurement and recall them later. Not available while capturing.
+
+- Saved: capture mode (continuous / single / timed), DI sample rate, AD on/off, channel names and visibility, decoders, function generator, trigger / action rules, messages in "Send messages"
+- Not saved: connection port, UI language, AI terminal settings (these are per PC, so loading keeps the current values). The calibration is stored in the board ([§9](#9-assembly-check--calibration))
+
+Trigger rules are written to the device when you press "Write & arm" after loading, or when capturing starts. To save / load only the trigger rules, use "Save" / "Load" in [§6](#6-triggers--actions).
+
+The app settings are saved automatically to `%APPDATA%\replyzer\settings.json` and restored at the next start.
+
+---
+
+## 8. AI terminal
+
+![AI terminal](manual_images/terminal.png)
+
+"◀ AI" at the top right opens a terminal on the right side. If Claude Code or Codex is installed on this PC, it can be started with Replyzer's measurement and output features (the MCP server) attached. No API key setup is needed; log in with each CLI as usual.
+
+1. Choose Claude Code / Codex / Shell in the menu at the top left.
+2. Press "Start".
+3. Ask the AI in your own words.
+
+Example requests:
+
+- "Read the UART on DI0 at 115200 for 2 seconds and tell me what's on it"
+- "Send "AT\r\n" from DO0 and look at the UART reply on DI1"
+- "Output a 100 Hz, 1 Vp-p sine on DA0 and measure the amplitude on AD0"
+- "Capture 5 ms before and after a falling edge on DI3 and save it"
+
+The AI uses the device through this app. If the app is not connected to the device, it connects automatically when the AI starts using it (to the port selected in the toolbar). What the AI does appears on screen as is:
+
+- Captured data: the waveforms in the center
+- Trigger rules and their outputs (actions): "Triggers / actions"
+- Messages: "Send messages"
+- Waveform settings: "Function generator"
+- DO / DA values: "Manual output"
+- DI pulls: "Channels"
+
+"● AI connected" in the header shows that the AI is using the device through this app.
+
+| Item | Contents |
+|---|---|
+| Folder… | Working folder. Files the AI saves go here. Defaults to `Documents\Replyzer` |
+| Font size | Font size of the terminal |
+| Stop | Ends the started program |
+
+Keys in the terminal:
+
+- **Ctrl+C**: copy if there is a selection, otherwise interrupt (^C)
+- **Ctrl+V**: paste
+- **Mouse wheel**: scroll the history
+- **Japanese input (IME)**: works. The Enter that confirms a conversion is not sent (press Enter again after confirming to send)
+
+**Notes**
+
+- If the AI starts capturing while the app is capturing, the app's capture stops and switches to the AI's capture.
+- When the AI sets trigger rules or messages, "Triggers / actions" and "Send messages" in the app are replaced by the AI's settings (because the device contents are replaced too). Save settings you want to keep first with "Settings ▸ Save settings…".
+
+For using the MCP server on its own and the list of features (tools) the AI can use, see [mcp.md](mcp.md).
+
+---
+
+## 9. Assembly check & calibration
+
+![Assembly check & calibration](manual_images/wizard.png)
+
+Checks the carrier board after assembly and calibrates AD / DA, step by step. Open it while connected with "Assembly check & calibration…" in the toolbar.
+
+1. **Setup**
+   - Connect J4 (DOUT0–7) to J3 (DIN0–7) with jumper wires, same number to same number.
+   - Bridge JP1 and JP2 with solder (DA0→AD0, DA1→AD1).
+2. **DIO**: drives each DO in turn and checks that it reaches the DI with the same number. Problems are reported as "does not change (open wire / bad solder joint)", "another DI changed (wires swapped)", "several DIs changed (possible short)" and so on.
+3. **Analog**: outputs 0.5 / 1.65 / 2.8 V on DA and reads it back on AD. A difference within 0.1 V is OK.
+4. **Calibration**: uses a multimeter (DMM). Measure the DA output between the DA pin of J2 (TP3 / TP4) and GND, enter the reading and press "Record". Repeat this 4 times (DA0 and DA1 × 2 points).
+
+After the 4th record, the PC computes the calibration and writes it to the board's (Shrike's) flash. If capturing, it stops first automatically. When the write is done, "Calibrated and saved in the board" is shown.
+
+The calibration lives in the board, so it is used automatically on connection even on another PC or after reinstalling the app. Firmware updates do not erase it. If the board has no calibration when connecting, the log says "not calibrated". **When done, open JP1 and JP2 again.**
+
+---
+
+## 10. Operating modes
+
+Replyzer works with these 2 operating modes of the device. For how to switch modes, see the [ShrikeAnalyzer](https://github.com/gear2nd-droid/shrike_analyzer) documentation.
+
+- **Full function**: all features in this manual are available
+- **Fast DI**: captures the 8 DI channels at 50 MHz (20 ns steps). DO, AD, DA, waveforms and triggers are not available
+
+---
+
+## 11. Firmware update
+
+While connected, press "Update firmware…" in the toolbar and choose a UF2 or ELF file. The device restarts into the bootloader and the file is written. The FPGA bitstream is updated together with the firmware. When done, wait a few seconds and press "Connect".
+
+---
+
+## 12. Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| The port is not listed | Re-plug USB and press 🔄 |
+| "⚠ Dropped" appears | Lower the DI sample rate, or turn AD off when not needed. If the signal changes too often, the transfer to the PC cannot keep up |
+| AD / DA do not work | Check whether the log says "Warning: the FPGA version is not …". If so, update the firmware |
+| Output buttons cannot be pressed | Check that you are connected. Outputs are not available in fast DI mode |
+| Trigger outputs come out late | Make the delay 300 µs or more |
+| The AI terminal stays at "AI not connected" | Check that the app is connected to the device, and that only one Replyzer is running (only one can work with the AI) |
+
+"Log" on the left records connections, captures and errors.
+
+### Crash records
+
+When the app or the device crashes, look at these records (please attach them when reporting a bug).
+
+| Record | Location / contents |
+|---|---|
+| App log | `%APPDATA%\replyzer\replyzer.log`. The same as "Log" on the left, with timestamps. Shows what was going on just before a crash (moved to `replyzer.old.log` when it exceeds 4 MB) |
+| App crash | `%APPDATA%\replyzer\crash.log`. Where it crashed, with a stack trace. At the next start, the log says "The previous run ended in a crash". The MCP server's crashes are recorded in `replyzer-mcp.log` and the same `crash.log` |
+| Device crash | When the device crashes, it leaves a record and restarts automatically (USB comes back within a few seconds). At the next connection the log says "The device restarted after a crash: …" with the kind (panic / hard fault / core0 stall / core1 (USB) stall) and details |
+
+Keep `replyzer.pdb` in the same folder as `replyzer.exe`; the crash records then include source line numbers.
+
+---
+
+## Appendix: the screenshots in this manual
+
+The screenshots are rendered by test code while connected to the demo device (`replyzer-app/src/manual_shots.rs`). After changing the UI, retake them with:
+
+```
+cd replyzer
+cargo test -p replyzer-app manual_shots -- --ignored --test-threads=1
+```
+
+---
+
+<a id="japanese"></a>
+
 # Replyzer 取扱説明書
 
 Replyzer は、ShrikeAnalyzer（Shrike Lite と専用キャリア基板を組み合わせた計測器）およびその互換機を PC から使うためのアプリです。1 台で次のことができます。
@@ -310,7 +704,7 @@ AI はこのアプリを通してデバイスを使います。アプリがデ�
 - アプリで取得している最中に AI が取得を始めると、アプリの取得は止まり、AI の取得に切り替わります。
 - AI がトリガのルールや電文を設定すると、アプリの「トリガ / アクション」と「通信送信」の内容は AI の設定に置き換わります（デバイスの中身も置き換わるため）。残したい設定は、先に「設定 ▸ 設定を保存…」で保存してください。
 
-MCP サーバの単体での使い方と、AI が使える機能（ツール）の一覧は [mcp.md](mcp.md) にあります。
+MCP サーバの単体での使い方と、AI が使える機能（ツール）の一覧は [mcp.md](mcp.md#japanese) にあります。
 
 ---
 
