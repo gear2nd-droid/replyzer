@@ -1,3 +1,86 @@
+# MCP server (measuring and driving outputs from an AI assistant)
+
+[English](#english) | [日本語](#japanese)
+
+<a id="english"></a>
+
+`replyzer-mcp` is an MCP (Model Context Protocol) server. With it, an AI assistant such as Claude can capture and decode signals with this analyzer and output DO / DA / waveforms / UART, SPI and I2C messages.
+
+## Build and register
+
+```
+cd replyzer
+cargo build --release -p replyzer-mcp
+```
+
+Example of registering it with Claude Code (Windows):
+
+```
+claude mcp add replyzer -- C:\path\to\replyzer\target\release\replyzer-mcp.exe
+```
+
+To try it without hardware, add `--demo` at the end (the built-in demo, with DO0–7 looped back to DI0–7).
+
+**Using it together with the GUI**: while the GUI (replyzer) is running, the MCP server always uses the device through the GUI (the GUI relays on `127.0.0.1:47811`; the same applies even if you give a port to `connect`). If the GUI is not connected to the device, the GUI connects automatically to the port selected in its toolbar (waiting up to 4 seconds). Captures taken by the AI, trigger rules and actions, messages, waveform settings, DO / DA values and DI pulls are also shown in the GUI. Settings meant for display in the GUI are passed to the GUI in a dedicated frame used only inside the relay (payload starting with 0x7F, JSON) and are not sent to the device. While the GUI is not running, the MCP server opens the serial port itself. The GUI cannot connect during that time, so close it with `disconnect` when you are done.
+
+## AI terminal in the GUI
+
+"◀ AI" at the top right of the GUI opens a collapsible terminal on the right side. It starts Claude Code or Codex installed on this PC with the Replyzer MCP server attached. No API key setup is needed; you log in with each CLI.
+
+- Claude Code: `claude --mcp-config %APPDATA%\replyzer\mcp.json` (created automatically by the GUI)
+- Codex: `codex -c mcp_servers.replyzer.command='…\replyzer-mcp.exe'`
+- Shell: PowerShell
+
+`replyzer-mcp.exe` is looked up in the same folder as the GUI exe. The working folder defaults to `Documents\Replyzer` (change it with "Folder…"). Files the AI saves go there. "● AI connected" in the header shows that the MCP server is using the device through the GUI.
+
+Ctrl+C copies when there is a selection, otherwise it interrupts (^C). Ctrl+V pastes, and the mouse wheel scrolls the history. Japanese input (IME) also works.
+
+## Tools
+
+| Tool | Description |
+|---|---|
+| `list_ports` | List serial ports (Shrike ones marked) |
+| `connect` | Connect (through the GUI / auto-detected port / `demo: true`). Returns the versions, operating mode, board ID and DI pulls. Uses the calibration stored in the board's flash (made with the GUI's assembly check & calibration) |
+| `disconnect` | Release the device. Closes the serial port if it opened it itself (so the GUI and others can connect). Through the GUI, it only ends the relay; the GUI stays connected |
+| `set_di_pull` | Internal pull resistor of the DIs (about 50 kΩ). `ch` (omit for all) and `pull` (`up` / `down` / `none`). All are `down` at startup. Use `up` to read a switch to GND |
+| `device_status` | Current DI values, current AD0/AD1 voltages (latest frame), dropped data, armed triggers. Can also be called from `capture`'s `during` |
+| `capture` | Captures for the given number of seconds (up to 300) and returns, per DI channel, the number of changes, period, frequency and duty; AD min/mean/max; and the UART/SPI/I2C decode results. `during` runs other tools while capturing (send a message and watch the reply). `edges` also returns the list of DI changes, `ad_points` the AD samples. `save` writes a file (`.rzcap` = everything, opens in the GUI; `.vcd` = DI; `.csv` = decode results, per decoder). `single` takes a single capture (stops when a `set_trigger` rule fires and keeps only `pre_ms` before / `post_ms` after; `seconds` is the longest wait). Take long recordings with one long `capture` (splitting them leaves gaps between calls; if a long call hits the tool timeout, raise it in the client settings — for Claude Code, the `MCP_TOOL_TIMEOUT` environment variable). Before capturing, data received earlier (such as the GUI's own capture) is discarded, and only data from the start of its own capture is used. If the GUI or another client restarts or stops capturing meanwhile, the result carries a warning |
+| `set_do` | Outputs of DO0–7 (levels: bit n = DO n) |
+| `set_da` | Voltage of DA0/DA1 (calibration applied) |
+| `waveform` | DA function generator (sine, square, triangle, sawtooth, arbitrary). The phase can be set too. For an arbitrary waveform, pass one period of voltages in `points` |
+| `send_message` | Sends a UART / SPI master / I2C master message from DO (exact to the tick). UART data bits, stop bits and inversion, and SPI without CS and LSB first can also be set |
+| `set_trigger` | Writes trigger rules to the device (replaces all rules; `rules: []` clears them). The device evaluates the conditions and drives the outputs |
+
+### set_trigger
+
+Up to 16 rules (output `message`s: up to 15 across all rules, up to 3072 DO changes in total; the rest is for `send_message`). A rule consists of a condition (`event`) and the outputs when it fires (`actions`, up to 8). While measuring, the device watches DI / AD and outputs `delay_us` after the tick where the condition occurred (300 µs or more recommended). Rules are re-armed every time a `capture` starts, and the firing times appear in the `capture` result.
+
+- Conditions: `di_edge`, `di_pattern`, `di_pulse`, `ad_cross`, `ad_window`, `uart`, `spi`, `i2c` (message match)
+- Condition options: AND condition on the DI levels (`qual_mask` / `qual_value`), fire once (`once`), minimum interval until the next firing (`holdoff_us`)
+- Outputs: `do` (changes only the bits in `mask`), `da` (voltage), `wave` (start/stop a waveform; the waveform settings can be included), `message` (a message with the same arguments as `send_message`; up to 3 across all rules)
+- AD conditions are evaluated on the AD samples (10 kS/s, every 100 µs). They are evaluated even if `capture`'s `analog` is false
+
+Example: when "OK" is received on UART at DI0, output a 100 µs pulse on DO7 500 µs later, and send "ACK" from DO6 1 ms later
+
+```json
+{ "rules": [ { "event": "uart", "ch": 0, "baud": 115200, "data": "OK", "actions": [
+  { "type": "do", "mask": 128, "levels": 128, "delay_us": 500 },
+  { "type": "do", "mask": 128, "levels": 0, "delay_us": 600 },
+  { "type": "message", "kind": "uart", "tx": 6, "data": "ACK", "delay_us": 1000 } ] } ] }
+```
+
+## Examples (what to ask the AI)
+
+- "Read the UART on DI0 at 115200 for 2 seconds and tell me what's on it"
+- "Send "AT\r\n" from DO0 and look at the UART reply on DI1" → runs `capture` with `send_message` in `during`
+- "Output a 100 Hz, 1 Vp-p sine on DA0 and measure the amplitude on AD0"
+- "Make DO7 pulse when "OK" arrives on DI0, and check that it works" → `set_trigger`, then `capture` to see the firing time and the DO7 change
+- "Capture 5 ms before and after a falling edge on DI3 and save it" → `set_trigger` and `capture` with `single` / `save`
+
+---
+
+<a id="japanese"></a>
+
 # MCP サーバ（AI アシスタントから計測・出力する）
 
 `replyzer-mcp` は MCP（Model Context Protocol）サーバです。Claude などの AI アシスタントから、このアナライザで信号を取得・解読し、DO / DA / 波形 / UART・SPI・I2C の電文を出せます。
