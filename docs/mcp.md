@@ -6,6 +6,8 @@
 
 `replyzer-mcp` is an MCP (Model Context Protocol) server. With it, an AI assistant such as Claude can capture and decode signals with this analyzer and output DO / DA / waveforms / UART, SPI and I2C messages.
 
+Video: [Just ask an AI to measure and control | Shrike Analyzer Kit, a hand-soldered multi-instrument](https://www.youtube.com/watch?v=KeZFhXtUkT0)
+
 ## Build and register
 
 ```
@@ -84,6 +86,8 @@ Example: when "OK" is received on UART at DI0, output a 100 µs pulse on DO7 500
 # MCP サーバ（AI アシスタントから計測・出力する）
 
 `replyzer-mcp` は MCP（Model Context Protocol）サーバです。Claude などの AI アシスタントから、このアナライザで信号を取得・解読し、DO / DA / 波形 / UART・SPI・I2C の電文を出せます。
+
+動画：[AIに日本語で頼むだけで計測と制御｜手はんだで作るマルチ計測器「Shrike Analyzer キット」](https://www.youtube.com/watch?v=nj7uXMEer6Y)
 
 ## ビルドと登録
 

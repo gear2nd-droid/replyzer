@@ -16,6 +16,8 @@ Replyzer is the PC app for ShrikeAnalyzer (an instrument made of a Shrike Lite a
 
 All screenshots were taken with the built-in demo (a simulated device that runs without hardware).
 
+Video walkthrough: [Digital + Analog I/O Multi-Instrument | Replyzer app walkthrough](https://www.youtube.com/watch?v=Q_4f2zlK-og)
+
 ---
 
 ## 1. Getting started
@@ -405,6 +407,8 @@ Replyzer は、ShrikeAnalyzer（Shrike Lite と専用キャリア基板を組み
 - **AI ターミナル**：Claude Code や Codex に計測や出力を頼める
 
 画面の図はすべて内蔵のデモ（実機なしで動く模擬デバイス）で撮ったものです。
+
+操作の動画：[デジタル×アナログ 入出力マルチ計測器｜PCアプリ Replyzer 操作ガイド](https://www.youtube.com/watch?v=L8s_fqruWTE)
 
 ---
 
