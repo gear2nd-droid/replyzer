@@ -18,6 +18,11 @@ mounted on a carrier board, and compatible devices. The firmware, the FPGA desig
 
 See the [user manual](docs/manual.md) for how to use it.
 
+## Videos
+
+- [Digital + Analog I/O Multi-Instrument | Replyzer app walkthrough](https://www.youtube.com/watch?v=Q_4f2zlK-og)
+- [Just ask an AI to measure and control | Shrike Analyzer Kit, a hand-soldered multi-instrument](https://www.youtube.com/watch?v=KeZFhXtUkT0)
+
 ## Features
 
 - Digital: 8 inputs (3.3 V, change times recorded), 8 outputs. In fast mode the 8 inputs are sampled in 20 ns steps.
@@ -81,6 +86,11 @@ UART / SPI / I2C の電文を出します。その間も記録を続けるので
 > 状況：開発の初期段階です。まだリリースしておらず、USB の通信の仕様は変わることがあります。
 
 使い方は [取扱説明書](docs/manual.md#japanese) を見てください。
+
+## 動画
+
+- [デジタル×アナログ 入出力マルチ計測器｜PCアプリ Replyzer 操作ガイド](https://www.youtube.com/watch?v=L8s_fqruWTE)
+- [AIに日本語で頼むだけで計測と制御｜手はんだで作るマルチ計測器「Shrike Analyzer キット」](https://www.youtube.com/watch?v=nj7uXMEer6Y)
 
 ## 機能
 
