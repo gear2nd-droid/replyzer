@@ -14,7 +14,13 @@ The supported hardware is ShrikeAnalyzer, a [Shrike Lite](https://github.com/vic
 mounted on a carrier board, and compatible devices. The firmware, the FPGA design and the board are in
 [shrike_analyzer](https://github.com/gear2nd-droid/shrike_analyzer).
 
-> Status: early development. Not released yet; the USB protocol may change.
+> Status: early development. The USB protocol may change.
+
+## Download
+
+Windows builds are on the [Releases](https://github.com/gear2nd-droid/replyzer/releases) page. Unzip
+`replyzer-<version>-windows-x64.zip` and run `replyzer.exe`. Keep all the files in the same folder
+(`replyzer-mcp.exe` is used by the AI terminal, the `.pdb` files add line numbers to crash records).
 
 See the [user manual](docs/manual.md) for how to use it.
 
@@ -83,7 +89,13 @@ UART / SPI / I2C の電文を出します。その間も記録を続けるので
 キャリア基板に載せた ShrikeAnalyzer とその互換機です。ファームウェア、FPGA の設計、基板は
 [shrike_analyzer](https://github.com/gear2nd-droid/shrike_analyzer) にあります。
 
-> 状況：開発の初期段階です。まだリリースしておらず、USB の通信の仕様は変わることがあります。
+> 状況：開発の初期段階です。USB の通信の仕様は変わることがあります。
+
+## ダウンロード
+
+Windows 版は [Releases](https://github.com/gear2nd-droid/replyzer/releases) のページにあります。
+`replyzer-<版>-windows-x64.zip` を展開して `replyzer.exe` を起動します。ファイルはすべて同じフォルダに
+置いてください（`replyzer-mcp.exe` は AI ターミナルで使い、`.pdb` はクラッシュの記録に行番号を入れます）。
 
 使い方は [取扱説明書](docs/manual.md#japanese) を見てください。
 
